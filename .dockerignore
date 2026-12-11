@@ -1,0 +1,7 @@
+.git
+.github
+bin
+tools
+rds_exporter
+config.yml
+coverage.txt

@@ -1,17 +1,23 @@
-FROM golang:1.23 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 
-COPY . /usr/src/rds_exporter
+ARG TARGETOS
+ARG TARGETARCH
 
-RUN cd /usr/src/rds_exporter
+WORKDIR /usr/src/rds_exporter
 
-FROM alpine:latest
+COPY go.mod go.sum ./
+RUN go mod download
 
-COPY --from=build /usr/src/rds_exporter/rds_exporter  /bin/
+COPY . .
+
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+    -ldflags="-s -w -X github.com/prometheus/common/version.Version=$(cat VERSION)" \
+    -o /rds_exporter .
+
+FROM gcr.io/distroless/static:nonroot
+
+COPY --from=build /rds_exporter /bin/rds_exporter
 # COPY config.yml           /etc/rds_exporter/config.yml
-
-RUN apk update && \
-    apk add ca-certificates && \
-    update-ca-certificates
 
 EXPOSE      9042
 ENTRYPOINT  [ "/bin/rds_exporter", "--config.file=/etc/rds_exporter/config.yml" ]
